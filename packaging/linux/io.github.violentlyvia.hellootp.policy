@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>HelloOtp</vendor>
+  <vendor_url>https://github.com/ViolentlyVia/HelloOtp</vendor_url>
+  <!-- Asked each time codes are unlocked. auth_self (not auth_self_keep) means no answer is remembered. -->
+  <action id="io.github.violentlyvia.hellootp.unlock">
+    <description>Show your two-factor codes</description>
+    <message>HelloOtp needs to confirm it is you before it shows your two-factor codes.</message>
+    <icon_name>hellootp</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

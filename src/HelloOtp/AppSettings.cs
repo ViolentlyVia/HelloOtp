@@ -1,39 +1,6 @@
-using System.IO;
-using System.Text.Json;
 using Microsoft.Win32;
 
 namespace HelloOtp;
-
-/// <summary>Non-secret preferences: where the icon sits, whether it is minimized to the tray, and where sync files live.</summary>
-internal sealed class AppSettings
-{
-    public string? SyncFolder { get; set; }
-    public string? SyncFile { get; set; }
-    public bool HideFloatingIcon { get; set; }
-    public string? IconDevice { get; set; }
-    public int IconOffsetX { get; set; }
-    public int IconOffsetY { get; set; }
-
-    private static string PathIn(string directory) => Path.Combine(directory, "settings.json");
-
-    public static AppSettings Load(string directory)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(PathIn(directory))) ?? new AppSettings();
-        }
-        catch (Exception)
-        {
-            return new AppSettings();
-        }
-    }
-
-    public void Save(string directory)
-    {
-        Directory.CreateDirectory(directory);
-        File.WriteAllText(PathIn(directory), JsonSerializer.Serialize(this));
-    }
-}
 
 /// <summary>The per-user entry that starts the app at sign-in.</summary>
 internal static class StartWithWindows
@@ -57,4 +24,12 @@ internal static class StartWithWindows
                 key.DeleteValue(ValueName, throwOnMissingValue: false);
         }
     }
+}
+
+/// <summary>Windows memory protection: CryptProtectMemory, readable only by this process.</summary>
+internal sealed class WindowsKeyProtector : HelloOtp.Core.IKeyProtector
+{
+    public int BlockSize => Native.MemoryProtectionBlockSize;
+    public bool Protect(byte[] data) => Native.ProtectMemory(data);
+    public bool Unprotect(byte[] data) => Native.UnprotectMemory(data);
 }

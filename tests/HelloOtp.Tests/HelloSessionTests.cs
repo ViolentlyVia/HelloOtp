@@ -11,12 +11,12 @@ public class HelloSessionTests
     private static byte[] Key() => SecretBuffer.CopyOf(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
 
     [Fact]
-    public void StartsEmpty() => Assert.Null(new HelloSession(() => 0).TryCopyKey());
+    public void StartsEmpty() => Assert.Null(new HelloSession(new WindowsKeyProtector(), () => 0).TryCopyKey());
 
     [Fact]
     public void ReturnsTheKeyRepeatedly()
     {
-        var session = new HelloSession(() => 0);
+        var session = new HelloSession(new WindowsKeyProtector(), () => 0);
         session.Begin(Key());
         Assert.Equal(Key(), session.TryCopyKey());
         Assert.Equal(Key(), session.TryCopyKey());
@@ -26,7 +26,7 @@ public class HelloSessionTests
     public void HoldsTheKeyEncrypted()
     {
         var held = Key();
-        var session = new HelloSession(() => 0);
+        var session = new HelloSession(new WindowsKeyProtector(), () => 0);
         session.Begin(held);
         Assert.NotEqual(Key(), held);
     }
@@ -35,7 +35,7 @@ public class HelloSessionTests
     public void EndForgetsTheKey()
     {
         var held = Key();
-        var session = new HelloSession(() => 0);
+        var session = new HelloSession(new WindowsKeyProtector(), () => 0);
         session.Begin(held);
         session.End();
         Assert.Null(session.TryCopyKey());
@@ -47,7 +47,7 @@ public class HelloSessionTests
     public void ExpiresAtTwelveHours()
     {
         long now = 1000;
-        var session = new HelloSession(() => now);
+        var session = new HelloSession(new WindowsKeyProtector(), () => now);
         session.Begin(Key());
 
         now = 1000 + TwelveHours - 1;
@@ -62,7 +62,7 @@ public class HelloSessionTests
     public void UsingTheSessionDoesNotExtendIt()
     {
         long now = 0;
-        var session = new HelloSession(() => now);
+        var session = new HelloSession(new WindowsKeyProtector(), () => now);
         session.Begin(Key());
 
         now = TwelveHours - 1000;
@@ -76,7 +76,7 @@ public class HelloSessionTests
     public void ANewCheckRestartsTheClock()
     {
         long now = 0;
-        var session = new HelloSession(() => now);
+        var session = new HelloSession(new WindowsKeyProtector(), () => now);
         session.Begin(Key());
 
         now = TwelveHours - 1;
@@ -90,7 +90,7 @@ public class HelloSessionTests
     public void RefusesKeysItCannotProtect()
     {
         var odd = new byte[15];
-        var session = new HelloSession(() => 0);
+        var session = new HelloSession(new WindowsKeyProtector(), () => 0);
         session.Begin(odd);
         Assert.False(session.IsActive);
     }

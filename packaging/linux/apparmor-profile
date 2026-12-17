@@ -1,0 +1,12 @@
+# HelloOtp has no network code. This profile makes the kernel refuse it any network
+# connection as well, in case a library or a future bug tries. Everything else a desktop
+# app needs (files, D-Bus, the display, local sockets) is allowed.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile hellootp /usr/lib/hellootp/hellootp {
+  all,
+
+  deny network inet,
+  deny network inet6,
+}

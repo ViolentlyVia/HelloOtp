@@ -61,3 +61,24 @@ After a Hello check the vault key stays in memory, encrypted so only this proces
 - NuGet is used only when building from source.
 
 The firewall rule matches the exe's path. If you skip it with `-NoFirewall`, the app still has no network code, but Windows is not enforcing that.
+
+## Linux
+
+The Linux version uses the same vault format, sync and recovery code. What differs is what stands in for Windows Hello.
+
+| | Windows | Linux |
+|---|---|---|
+| Key that opens the vault | Made by a TPM-backed Windows Hello key that cannot leave the PC | A random 256-bit key stored in KWallet |
+| Check before codes are shown | Windows Hello prompt | The system's polkit prompt (password, or fingerprint through PAM), never remembered |
+| Held vault key | Encrypted with `CryptProtectMemory` | Masked with a random pad, kept out of swap with `mlock`, and the process is marked not dumpable |
+| Network block | Windows Firewall rule | AppArmor profile denying `inet` and `inet6` |
+
+What this means:
+
+- **The Linux key is weaker than Windows Hello.** KWallet opens at login, so while you are logged in, a program running as you can ask KWallet for HelloOtp's key and open a copied vault file without any prompt. The polkit prompt stops HelloOtp from showing codes without you, but it does not protect the key itself. On Windows the key never leaves the TPM.
+- **Someone who copies your home folder** gets the vault and your KWallet file. The wallet is encrypted with your login password, so a weak password weakens the vault.
+- **Not dumpable** stops core dumps and stops other programs running as you from attaching a debugger to HelloOtp. Root can still read its memory.
+- **Windows are not hidden from screen capture.** Linux has no way to exclude a window from screenshots or screen sharing.
+- **HelloOtp runs through XWayland** so its icon can stay on top. Other X11 apps on the same desktop can read X11 windows' contents and keystrokes. That falls under "malware running as you", which HelloOtp does not protect against.
+- **Adding from the screen** goes through KDE's screenshot tool, which saves a picture to disk. HelloOtp overwrites and deletes it once read, but the filesystem may keep the old blocks.
+- **The AppArmor profile** needs AppArmor 4, which Ubuntu 24.04 has. If it cannot load, the package still installs and the app has no network code, but the kernel does not enforce that. Run `sudo aa-status | grep hellootp` to check it is loaded.

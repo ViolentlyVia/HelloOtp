@@ -1,0 +1,15 @@
+Package: hellootp
+Version: {version}
+Architecture: amd64
+Maintainer: ViolentlyVia <53280007+ViolentlyVia@users.noreply.github.com>
+Installed-Size: {installed-size}
+Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libssl3t64 | libssl3, libfontconfig1, libx11-6, libice6, libsm6, libxi6, libxrandr2, libxcursor1, polkitd
+Recommends: xdg-desktop-portal-kde | xdg-desktop-portal
+Section: utils
+Priority: optional
+Homepage: https://github.com/ViolentlyVia/HelloOtp
+Description: Two-factor codes behind your fingerprint or password
+ A small floating lock icon and tray icon. Click it, confirm with the system
+ prompt, and all your two-factor codes are shown, ready to copy. The vault is
+ encrypted, opens with a key kept in KWallet, and can sync with the Windows
+ version through a shared folder. The app never uses the network.

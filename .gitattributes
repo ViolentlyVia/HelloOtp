@@ -1,0 +1,2 @@
+# Linux package files are used as they are on Debian, so they keep Unix line endings on every checkout.
+packaging/linux/** text eol=lf

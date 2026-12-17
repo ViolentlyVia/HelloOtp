@@ -19,7 +19,7 @@ internal sealed class AppController
 
     private readonly VaultStore _store = new(DataDirectory);
     private readonly SafeClipboard _clipboard = new();
-    private readonly HelloSession _session = new();
+    private readonly HelloSession _session = new(new WindowsKeyProtector());
     private readonly DispatcherTimer _sessionTimer = new() { Interval = HelloSession.Lifetime };
     private FloatingIcon? _icon;
     private TrayIcon? _tray;

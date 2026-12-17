@@ -1,6 +1,8 @@
 # HelloOtp
 
-A small floating icon for Windows. Click it, pass Windows Hello, and click a two-factor code to copy it. Everything stays on your PC unless you turn on sync, which shares only encrypted files through a folder you choose.
+A small floating icon for Windows and Linux. Click it, confirm it is you, and click a two-factor code to copy it. Everything stays on your PC unless you turn on sync, which shares only encrypted files through a folder you choose.
+
+On Windows you confirm with Windows Hello. On Linux (KDE Plasma) you confirm with the system's own prompt; see [Linux](#linux).
 
 ## Install
 
@@ -62,12 +64,93 @@ Time-based codes only. Counter-based (HOTP) accounts are skipped with a warning.
 
 See [docs/threat-model.md](docs/threat-model.md) for what this does and does not protect against.
 
+## Linux
+
+Built for Kubuntu 24.04 and other KDE Plasma desktops on Debian or Ubuntu, 64-bit Intel or AMD. It works on Wayland and X11 sessions.
+
+### Install
+
+Download `hellootp_X.Y.Z_amd64.deb` from [Releases](../../releases) and run:
+
+```sh
+sudo apt install ./hellootp_X.Y.Z_amd64.deb
+```
+
+Then start HelloOtp from the application menu. Right-click the icon and choose **Start at login** to have it start with your session.
+
+The package installs:
+
+- the app in `/usr/lib/hellootp`
+- a system prompt rule, so HelloOtp can ask for your password or fingerprint
+- an AppArmor profile that stops the kernel from letting the app use the network
+
+To remove it, run `sudo apt remove hellootp`. Your vault stays in `~/.local/share/hellootp`.
+
+### How unlocking works
+
+- **Each unlock:** the system's authentication prompt appears. It asks for your password, or your fingerprint if fingerprint sign-in is set up.
+- **The vault key:** a random key that HelloOtp keeps in KWallet opens the vault, the way Windows Hello does on Windows. The first time, KWallet asks whether to allow HelloOtp.
+- **Recovery:** if KWallet is reset, HelloOtp asks for your recovery code and stores a new key.
+
+### Differences from Windows
+
+- **+ in the panel** opens KDE's screenshot tool. Pick the area with the QR code. HelloOtp reads the picture, then deletes it.
+- **Clipboard:** copied codes are marked as secret, so KDE's clipboard history does not keep them. They clear after 30 seconds.
+- **Clicking the tray icon** opens the panel at the bottom right of the main screen.
+- **Screen capture:** Linux cannot hide windows from screen capture.
+
+### Sync with Windows
+
+Sync works between Windows and Linux. Both read and write the same encrypted files.
+
+KDE's `smb://` locations in Dolphin are visible only to KDE apps. HelloOtp needs a real mount. For a Windows or Samba share, install `cifs-utils`, then create a credentials file readable only by root:
+
+```sh
+sudo apt install cifs-utils
+sudo install -m 600 /dev/null /etc/hellootp-share.cred
+sudoedit /etc/hellootp-share.cred
+```
+
+The credentials file has these two lines:
+
+```
+username=YOUR_SHARE_USER
+password=YOUR_SHARE_PASSWORD
+```
+
+Add this line to `/etc/fstab`, with your server, share and Linux user name:
+
+```
+//SERVER/SHARE  /mnt/hellootp-sync  cifs  credentials=/etc/hellootp-share.cred,uid=YOUR_USER,gid=YOUR_USER,file_mode=0600,dir_mode=0700,nofail,x-systemd.automount  0  0
+```
+
+Then mount it:
+
+```sh
+sudo mkdir -p /mnt/hellootp-sync
+sudo systemctl daemon-reload
+sudo mount /mnt/hellootp-sync
+```
+
+In HelloOtp, choose **Sync between PCs...** and pick the folder under `/mnt/hellootp-sync` that your Windows PC uses. On Windows, pick the same folder by its `\\SERVER\SHARE\...` path.
+
+### If the AppArmor profile causes problems
+
+If HelloOtp will not start after installing, check the system log for `apparmor="DENIED"` lines naming `hellootp`. To turn the profile off, run:
+
+```sh
+sudo apparmor_parser -R /etc/apparmor.d/hellootp
+sudo ln -s /etc/apparmor.d/hellootp /etc/apparmor.d/disable/
+```
+
+The app has no network code either way. The profile is a second layer.
+
 ## Development
 
 ```powershell
 dotnet test
 ```
 
-`install\build-release.ps1` builds the release zip from committed code.
+`install\build-release.ps1` builds the Windows zip and the Linux `.deb` from committed code. The `.deb` is written by `tools/MakeDeb`, so it builds on Windows too.
 
 To remove the app, run `uninstall.ps1` from the release zip or the `install` folder. The vault is kept unless you pass `-DeleteVault`.

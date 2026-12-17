@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=HelloOtp
+GenericName=Two-factor codes
+Comment=Two-factor codes behind your fingerprint or password
+Exec=/usr/bin/hellootp
+Icon=hellootp
+Terminal=false
+Categories=Utility;Security;
+Keywords=2FA;OTP;TOTP;authenticator;
+StartupNotify=false
