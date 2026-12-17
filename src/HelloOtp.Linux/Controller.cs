@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using HelloOtp.Core;
 using HelloOtp.Linux.Platform;
@@ -478,6 +477,11 @@ internal sealed class Controller
             else
                 await TurnOnSyncAsync();
         }
+        catch (Exception e)
+        {
+            // This runs from a menu click, where an uncaught exception would end the whole app.
+            await Dialog.InfoAsync($"Sync could not continue: {e.Message}", "HelloOtp sync");
+        }
         finally
         {
             _busy = false;
@@ -508,12 +512,13 @@ internal sealed class Controller
 
     private async Task TurnOnSyncAsync()
     {
-        var picked = await _icon!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var (picked, error) = await Portal.OpenAsync(_icon, "Choose a folder all your PCs can reach", folder: true);
+        if (error != null)
         {
-            Title = "Choose a folder all your PCs can reach",
-            AllowMultiple = false,
-        });
-        var folder = picked.Count == 0 ? null : picked[0].TryGetLocalPath();
+            await Dialog.InfoAsync($"The folder dialog could not be opened. {error}", "HelloOtp sync");
+            return;
+        }
+        var folder = picked.Count > 0 && picked[0].IsFile ? picked[0].LocalPath : null;
         if (folder == null)
         {
             if (picked.Count > 0)

@@ -77,7 +77,7 @@ What this means:
 
 - **The Linux key is weaker than Windows Hello.** KWallet opens at login, so while you are logged in, a program running as you can ask KWallet for HelloOtp's key and open a copied vault file without any prompt. The polkit prompt stops HelloOtp from showing codes without you, but it does not protect the key itself. On Windows the key never leaves the TPM.
 - **Someone who copies your home folder** gets the vault and your KWallet file. The wallet is encrypted with your login password, so a weak password weakens the vault.
-- **Not dumpable** stops core dumps and stops other programs running as you from attaching a debugger to HelloOtp. Root can still read its memory.
+- **Not dumpable** stops core dumps and stops other programs running as you from attaching a debugger to HelloOtp. Root can still read its memory. It also hides HelloOtp from the desktop portal, which refuses apps it cannot identify, so HelloOtp's D-Bus connection becomes dumpable for the one call that introduces it to the portal and is not dumpable again before any other call. File dialogs and screenshots go through that connection.
 - **Windows are not hidden from screen capture.** Linux has no way to exclude a window from screenshots or screen sharing.
 - **HelloOtp runs through XWayland** so its icon can stay on top. Other X11 apps on the same desktop can read X11 windows' contents and keystrokes. That falls under "malware running as you", which HelloOtp does not protect against.
 - **Adding from the screen** goes through KDE's screenshot tool, which saves a picture to disk. HelloOtp overwrites and deletes it once read, but the filesystem may keep the old blocks.

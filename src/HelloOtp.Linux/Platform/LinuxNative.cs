@@ -7,6 +7,7 @@ namespace HelloOtp.Linux.Platform;
 /// <summary>The few libc calls HelloOtp needs. Each one is best effort, so a missing call never stops the app.</summary>
 internal static partial class LinuxNative
 {
+    private const int PR_GET_DUMPABLE = 3;
     private const int PR_SET_DUMPABLE = 4;
 
     [LibraryImport("libc", SetLastError = true)] private static partial int prctl(int option, nuint arg2, nuint arg3, nuint arg4, nuint arg5);
@@ -15,7 +16,21 @@ internal static partial class LinuxNative
     [LibraryImport("libc")] private static partial uint getuid();
 
     /// <summary>Stops core dumps and stops other programs running as you from attaching a debugger.</summary>
-    public static bool MakeUndumpable() => Try(() => prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) == 0);
+    public static bool MakeUndumpable() => SetDumpable(false);
+
+    /// <summary>
+    /// Not dumpable also hides /proc/[pid] from the desktop portal, which then refuses the app.
+    /// Portal.CheckInAsync turns it off for one call; nothing else should.
+    /// </summary>
+    public static bool SetDumpable(bool dumpable) => Try(() => prctl(PR_SET_DUMPABLE, dumpable ? 1u : 0u, 0, 0, 0) == 0);
+
+    /// <summary>True when the process is dumpable, and on systems without prctl.</summary>
+    public static bool IsDumpable()
+    {
+        var result = 1;
+        Try(() => (result = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0)) >= 0);
+        return result != 0;
+    }
 
     /// <summary>Keeps a pinned buffer out of swap.</summary>
     public static unsafe bool Lock(byte[] pinned)

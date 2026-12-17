@@ -17,9 +17,28 @@ public class PlatformTests
         Assert.Equal(expected, LinuxNative.ParseStartTime(stat));
 
     [Fact]
+    public void DumpableCanBeTurnedOffAndBackOn()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        var before = LinuxNative.IsDumpable();
+        try
+        {
+            Assert.True(LinuxNative.SetDumpable(false));
+            Assert.False(LinuxNative.IsDumpable());
+            Assert.True(LinuxNative.SetDumpable(true));
+            Assert.True(LinuxNative.IsDumpable());
+        }
+        finally
+        {
+            LinuxNative.SetDumpable(before);
+        }
+    }
+
+    [Fact]
     public void PortalRequestPathFollowsTheSpecification() =>
         Assert.Equal("/org/freedesktop/portal/desktop/request/1_234/hellootpab12",
-            ScreenshotPortal.RequestPath(":1.234", "hellootpab12"));
+            Portal.RequestPath(":1.234", "hellootpab12"));
 
     [Theory]
     [InlineData("/custom/data", "/custom/data/hellootp")]

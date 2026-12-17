@@ -5,7 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform.Storage;
+using HelloOtp.Linux.Platform;
 using HelloOtp.Core;
 
 namespace HelloOtp.Linux.Ui;
@@ -96,24 +96,32 @@ internal sealed class ImportWindow : Window
 
     private async Task ChooseImagesAsync()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Choose Google Authenticator QR images",
-            AllowMultiple = true,
-            FileTypeFilter = new[] { new FilePickerFileType("Images") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp" } } },
-        });
+        // The desktop's own dialog, through the portal connection HelloOtp can use; see Platform/Portal.
+        var (files, error) = await Portal.OpenAsync(this, "Choose Google Authenticator QR images", multiple: true,
+            filterName: "Images", patterns: new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp" });
         ClearError();
+        if (error != null)
+        {
+            ShowError($"The file dialog could not be opened. {error}");
+            return;
+        }
         foreach (var file in files)
         {
+            var name = Path.GetFileName(file.LocalPath);
+            if (!file.IsFile)
+            {
+                ShowError($"{name} is not on a mounted drive, so it could not be opened.");
+                continue;
+            }
             try
             {
-                await using var stream = await file.OpenReadAsync();
+                await using var stream = File.OpenRead(file.LocalPath);
                 using var bitmap = new Bitmap(stream);
-                ProcessBitmap(bitmap, forceOpaque: false, file.Name);
+                ProcessBitmap(bitmap, forceOpaque: false, name);
             }
             catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException or NotSupportedException or UnauthorizedAccessException)
             {
-                ShowError($"{file.Name} could not be read as an image.");
+                ShowError($"{name} could not be read as an image.");
             }
         }
         Refresh();

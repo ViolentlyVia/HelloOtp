@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Tmds.DBus.Protocol;
 
 namespace HelloOtp.Linux.Platform;
@@ -9,34 +8,13 @@ namespace HelloOtp.Linux.Platform;
 /// </summary>
 internal static class ScreenshotPortal
 {
-    private const string Desktop = "org.freedesktop.portal.Desktop";
-    private const string DesktopPath = "/org/freedesktop/portal/desktop";
-
     /// <summary>The path of the saved screenshot, which the caller must delete, or null if cancelled.</summary>
     public static async Task<(string? Path, string? Error)> TakeAsync()
     {
         try
         {
-            var bus = await Bus.SessionAsync();
-            var token = "hellootp" + Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
-            var requestPath = RequestPath(bus.UniqueName ?? "", token);
-
-            // Listen before asking, or a fast reply could arrive before anyone is listening.
-            var reply = new TaskCompletionSource<(uint Code, string? Uri)>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var subscription = await Bus.WatchAsync(bus,
-                new MatchRule { Type = MessageType.Signal, Interface = "org.freedesktop.portal.Request", Member = "Response", Path = requestPath },
-                message =>
-                {
-                    var reader = message.GetBodyReader();
-                    var code = reader.ReadUInt32();
-                    var results = reader.ReadDictionaryOfStringToVariantValue();
-                    return (code, results.TryGetValue("uri", out var uri) ? uri.GetString() : null);
-                },
-                value => reply.TrySetResult(value),
-                error => reply.TrySetException(error));
-
-            await Bus.CallAsync(bus, Desktop, DesktopPath, "org.freedesktop.portal.Screenshot", "Screenshot", "sa{sv}",
-                (ref MessageWriter writer) =>
+            var (code, uri) = await Portal.RequestAsync("org.freedesktop.portal.Screenshot", "Screenshot", "sa{sv}",
+                (ref MessageWriter writer, string token) =>
                 {
                     writer.WriteString("");
                     var options = writer.WriteDictionaryStart();
@@ -50,9 +28,9 @@ internal static class ScreenshotPortal
                     writer.WriteString("modal");
                     writer.WriteVariantBool(true);
                     writer.WriteDictionaryEnd(options);
-                });
+                },
+                results => results.TryGetValue("uri", out var value) ? value.GetString() : null);
 
-            var (code, uri) = await reply.Task;
             if (code != 0 || uri == null)
                 return (null, null);
             return (new Uri(uri).LocalPath, null);
@@ -66,8 +44,4 @@ internal static class ScreenshotPortal
             return (null, e.Message);
         }
     }
-
-    /// <summary>Where the portal publishes its answer: the caller's unique name without ':' and with '.' as '_'.</summary>
-    internal static string RequestPath(string uniqueName, string token) =>
-        $"{DesktopPath}/request/{uniqueName.TrimStart(':').Replace('.', '_')}/{token}";
 }
