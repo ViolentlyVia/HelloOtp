@@ -5,7 +5,8 @@ namespace HelloOtp.Linux.Platform;
 /// <summary>One connection to each D-Bus bus, opened when first needed. These are local Unix sockets, never the network.</summary>
 internal static class Bus
 {
-    private static readonly Opener Session = new(() => DBusAddress.Session);
+    // The session connection checks in with the desktop portal before it is used; see Portal.
+    private static readonly Opener Session = new(() => DBusAddress.Session, Portal.CheckInAsync);
     private static readonly Opener System = new(() => DBusAddress.System);
 
     public static Task<DBusConnection> SessionAsync() => Session.GetAsync();
@@ -59,10 +60,15 @@ internal static class Bus
     private sealed class Opener
     {
         private readonly Func<string?> _address;
+        private readonly Func<DBusConnection, Task>? _opened;
         private readonly SemaphoreSlim _gate = new(1, 1);
         private DBusConnection? _connection;
 
-        public Opener(Func<string?> address) => _address = address;
+        public Opener(Func<string?> address, Func<DBusConnection, Task>? opened = null)
+        {
+            _address = address;
+            _opened = opened;
+        }
 
         public async Task<DBusConnection> GetAsync()
         {
@@ -77,6 +83,8 @@ internal static class Bus
                     throw new InvalidOperationException("This desktop session has no D-Bus address.");
                 var connection = new DBusConnection(address);
                 await connection.ConnectAsync();
+                if (_opened != null)
+                    await _opened(connection);
                 _connection = connection;
                 // A dropped bus is reopened on the next call.
                 _ = connection.DisconnectedAsync().ContinueWith(_ =>
