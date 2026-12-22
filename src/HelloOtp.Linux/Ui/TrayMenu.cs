@@ -45,11 +45,27 @@ internal static class TrayMenu
             Item("Manage accounts...", controller.OpenManage),
             Item("Sync between PCs...", controller.OpenSync),
             new NativeMenuItemSeparator(),
+            new NativeMenuItem("Theme")
+            {
+                Menu = new NativeMenu
+                {
+                    ThemeItem(controller, AppTheme.System, "Follow system"),
+                    ThemeItem(controller, AppTheme.Light, "Light"),
+                    ThemeItem(controller, AppTheme.Dark, "Dark"),
+                },
+            },
             startup,
             Item("Lock now", controller.LockAll),
             new NativeMenuItemSeparator(),
             Item("Quit", controller.Quit),
         };
+    }
+
+    private static NativeMenuItem ThemeItem(Controller controller, string choice, string header)
+    {
+        var item = new NativeMenuItem(header) { ToggleType = MenuItemToggleType.Radio, IsChecked = controller.ThemeChoice == choice };
+        item.Click += (_, _) => controller.SetTheme(choice);
+        return item;
     }
 
     private static NativeMenuItem Item(string header, Action action)

@@ -12,6 +12,9 @@ public sealed class AppSettings
     public int IconOffsetX { get; set; }
     public int IconOffsetY { get; set; }
 
+    /// <summary>"light", "dark", or null to follow the desktop. Used by the Linux app.</summary>
+    public string? Theme { get; set; }
+
     private static string PathIn(string directory) => Path.Combine(directory, "settings.json");
 
     public static AppSettings Load(string directory)

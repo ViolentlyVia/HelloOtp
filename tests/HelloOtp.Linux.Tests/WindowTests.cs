@@ -14,7 +14,7 @@ namespace HelloOtp.Linux.Tests;
 /// <summary>Builds the Linux windows without a display, with real drawing, to catch layout and runtime errors.</summary>
 public class WindowTests
 {
-    private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+    internal static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
 
     private static UnlockedVault SampleVault()
     {

@@ -14,6 +14,7 @@ public static class DebPackage
 {
     public const string InstallDirectory = "usr/lib/hellootp";
     public const string ExecutableName = "hellootp";
+    public const string WidgetDirectory = "usr/share/plasma/plasmoids/io.github.violentlyvia.hellootp.codes";
 
     private const UnixFileMode Directory = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
         | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
@@ -77,6 +78,14 @@ public static class DebPackage
         files.Add(new PackageFile("usr/share/icons/hicolor/scalable/apps/hellootp.svg", Bytes(packagingDirectory, "hellootp.svg"), Regular));
         files.Add(new PackageFile("usr/share/polkit-1/actions/io.github.violentlyvia.hellootp.policy", Bytes(packagingDirectory, "io.github.violentlyvia.hellootp.policy"), Regular));
         files.Add(new PackageFile("etc/apparmor.d/hellootp", Bytes(packagingDirectory, "apparmor-profile"), Regular));
+
+        // The desktop widget, as a Plasma package folder named by its id.
+        var widget = Path.Combine(packagingDirectory, "plasmoid");
+        foreach (var path in System.IO.Directory.EnumerateFiles(widget, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            var relative = Path.GetRelativePath(widget, path).Replace('\\', '/');
+            files.Add(new PackageFile($"{WidgetDirectory}/{relative}", Bytes(widget, relative), Regular));
+        }
         return files;
     }
 

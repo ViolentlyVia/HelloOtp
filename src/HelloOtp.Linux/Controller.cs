@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -18,6 +20,7 @@ internal sealed class Controller
     private static readonly TimeSpan SyncTimeout = TimeSpan.FromSeconds(3);
     private const long SyncRetryMilliseconds = 60_000;
     private const long TrayToggleMilliseconds = 800;
+    private static readonly TimeSpan WidgetIdleLimit = TimeSpan.FromSeconds(60);
 
     private readonly IClassicDesktopStyleApplicationLifetime _lifetime;
     private readonly VaultStore _store = new(Paths.DataDirectory);
@@ -33,6 +36,14 @@ internal sealed class Controller
     private int _lockCount;
     private long _syncRetryAt;
     private string _syncStatus = "It has not synced since HelloOtp started. It syncs each time you open your codes.";
+    private readonly DispatcherTimer _widgetTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private UnlockedVault? _widgetVault;
+    private List<OtpAccount> _widgetAccounts = new();
+    private DateTime _widgetUntil;
+    private int _widgetGeneration;
+    private bool _widgetUnlocking;
+    private string? _widgetMessage;
+    private DateTime _widgetMessageUntil;
 
     public Controller(IClassicDesktopStyleApplicationLifetime lifetime)
     {
@@ -41,14 +52,32 @@ internal sealed class Controller
         // Wipes the key at the deadline instead of leaving it in memory until the next click.
         _sessionTimer.Tick += (_, _) => EndHelloSession();
         _watcher.Locked += () => Dispatcher.UIThread.Post(LockAll);
+        _widgetTimer.Tick += (_, _) =>
+        {
+            if (DateTime.UtcNow >= _widgetUntil)
+                WidgetHide();
+        };
     }
 
     public AppSettings Settings { get; } = AppSettings.Load(Paths.ConfigDirectory);
 
     public bool FloatingIconVisible => !Settings.HideFloatingIcon;
 
+    public string ThemeChoice => AppTheme.Normalize(Settings.Theme);
+
+    /// <summary>Switches between light, dark and following the desktop. The choice survives restarts.</summary>
+    public void SetTheme(string choice)
+    {
+        choice = AppTheme.Normalize(choice);
+        Settings.Theme = choice == AppTheme.System ? null : choice;
+        SaveSettings();
+        AppTheme.Apply(Settings.Theme);
+        TrayMenu.Refresh(this, _tray);
+    }
+
     public async Task StartAsync()
     {
+        AppTheme.Apply(Settings.Theme);
         _icon = new FloatingIcon(this);
         _icon.Restore(Settings);
         // The icon window always exists, because the clipboard and dialogs need a window. Hidden, it is just not shown.
@@ -57,6 +86,14 @@ internal sealed class Controller
             _icon.Hide();
         _tray = TrayMenu.Create(this);
         await _watcher.StartAsync();
+        try
+        {
+            await WidgetService.StartAsync(this);
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or Tmds.DBus.Protocol.DBusExceptionBase)
+        {
+            // The app works without the widget.
+        }
     }
 
     public async Task StopAsync()
@@ -117,11 +154,123 @@ internal sealed class Controller
     {
         _lockCount++;
         EndHelloSession();
+        WidgetHide();
         foreach (var window in _lifetime.Windows.ToList())
         {
             if (window != _icon)
                 window.Close();
         }
+    }
+
+    /// <summary>What the Plasma widget shows, as JSON. Codes are included only while the widget's view is open.</summary>
+    public string WidgetState()
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            var state = _widgetVault != null ? "open" : _widgetUnlocking ? "unlocking" : _store.Exists ? "locked" : "setup";
+            json.WriteString("state", state);
+            if (_widgetMessage != null && DateTime.UtcNow < _widgetMessageUntil)
+                json.WriteString("message", _widgetMessage);
+            if (_widgetVault != null)
+            {
+                var seconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                json.WriteNumber("locksIn", Math.Max(0, (int)Math.Ceiling((_widgetUntil - DateTime.UtcNow).TotalSeconds)));
+                json.WriteStartArray("codes");
+                for (var i = 0; i < _widgetAccounts.Count; i++)
+                {
+                    var account = _widgetAccounts[i];
+                    json.WriteStartObject();
+                    // Ids name a place in this view only, so nothing about an account leaks through them.
+                    json.WriteString("id", $"{_widgetGeneration}:{i}");
+                    json.WriteString("title", account.Issuer.Length > 0 ? account.Issuer : account.Label);
+                    json.WriteString("subtitle", account.Issuer.Length > 0 ? account.Label : "");
+                    json.WriteString("code", account.CodeAt(seconds));
+                    json.WriteNumber("period", account.Period);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+            }
+            json.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    /// <summary>Opens the widget's view of the codes, asking for authentication as the panel would.</summary>
+    public async void WidgetReveal()
+    {
+        if (_widgetVault != null)
+        {
+            _widgetUntil = DateTime.UtcNow + WidgetIdleLimit;
+            return;
+        }
+        if (_busy || _widgetUnlocking)
+            return;
+        if (!_store.Exists)
+        {
+            // First run: the normal setup, then the import window.
+            TrayClicked();
+            return;
+        }
+
+        _busy = true;
+        _widgetUnlocking = true;
+        _widgetMessage = null;
+        try
+        {
+            var vault = await UnlockAsync();
+            if (vault == null)
+            {
+                SetWidgetMessage("Not unlocked.");
+                return;
+            }
+            vault.ForgetKey();
+            _widgetVault = vault;
+            _widgetAccounts = vault.Accounts
+                .OrderBy(account => account.Issuer, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(account => account.Label, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            _widgetGeneration++;
+            _widgetUntil = DateTime.UtcNow + WidgetIdleLimit;
+            _widgetTimer.Start();
+        }
+        finally
+        {
+            _busy = false;
+            _widgetUnlocking = false;
+        }
+    }
+
+    /// <summary>Copies one code from the widget's open view. Using the view keeps it open for another minute.</summary>
+    public async Task<string> WidgetCopyAsync(string id)
+    {
+        var parts = id.Split(':');
+        if (_widgetVault == null || parts.Length != 2 || !int.TryParse(parts[0], out var generation) || generation != _widgetGeneration
+            || !int.TryParse(parts[1], out var index) || index < 0 || index >= _widgetAccounts.Count)
+            return WidgetState();
+
+        var code = _widgetAccounts[index].CodeAt(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        SetWidgetMessage(await _clipboard.SetTextAsync(code) ? "Copied. The clipboard clears in 30 seconds." : "The clipboard is busy, so the code was not copied.");
+        if (_widgetVault != null)
+            _widgetUntil = DateTime.UtcNow + WidgetIdleLimit;
+        return WidgetState();
+    }
+
+    private void SetWidgetMessage(string message)
+    {
+        _widgetMessage = message;
+        _widgetMessageUntil = DateTime.UtcNow.AddSeconds(4);
+    }
+
+    /// <summary>Closes the widget's view and wipes the secrets it held.</summary>
+    public void WidgetHide()
+    {
+        _widgetTimer.Stop();
+        _widgetAccounts = new List<OtpAccount>();
+        _widgetVault?.Dispose();
+        _widgetVault = null;
+        _widgetMessage = null;
     }
 
     public void IconClicked()

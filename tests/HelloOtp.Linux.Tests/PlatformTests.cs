@@ -47,6 +47,15 @@ public class PlatformTests
     public void DataFolderFollowsXdgRules(string variable, string expected) =>
         Assert.Equal(expected, Paths.Resolve("XDG_DATA_HOME", ".local/share", "hellootp", _ => variable, "/home/someone").Replace('\\', '/'));
 
+    [Theory]
+    [InlineData("/usr/bin/plasmashell", true)]
+    [InlineData("/usr/bin/plasmawindowed", false)]
+    [InlineData("/usr/bin/python3", false)]
+    [InlineData("/tmp/usr/bin/plasmashell", false)]
+    [InlineData(null, false)]
+    public void OnlyPlasmashellMayAskForCodes(string? executable, bool trusted) =>
+        Assert.Equal(trusted, WidgetService.IsTrustedExecutable(executable));
+
     [Fact]
     public void KeyProtectorMasksAndRestores()
     {

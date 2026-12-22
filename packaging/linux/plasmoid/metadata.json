@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "ViolentlyVia"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Your two-factor codes from HelloOtp, after a password or fingerprint check",
+        "Icon": "hellootp",
+        "Id": "io.github.violentlyvia.hellootp.codes",
+        "License": "MIT",
+        "Name": "HelloOtp Codes",
+        "Version": "1.1.0",
+        "Website": "https://github.com/ViolentlyVia/HelloOtp"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -53,6 +53,7 @@ internal sealed class FloatingIcon : Window
                 Item("Manage accounts...", _controller.OpenManage),
                 Item("Sync between PCs...", _controller.OpenSync),
                 new Separator(),
+                ThemeMenu(),
                 _startupItem,
                 new Separator(),
                 Item("Quit", _controller.Quit),
@@ -65,6 +66,26 @@ internal sealed class FloatingIcon : Window
         badge.PointerPressed += OnPointerPressed;
         badge.PointerMoved += OnPointerMoved;
         badge.PointerReleased += OnPointerReleased;
+    }
+
+    private MenuItem ThemeMenu()
+    {
+        var theme = new MenuItem { Header = "Theme" };
+        foreach (var (choice, header) in new[] { (AppTheme.System, "Follow system"), (AppTheme.Light, "Light"), (AppTheme.Dark, "Dark") })
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, GroupName = "theme" };
+            item.Click += (_, _) => _controller.SetTheme(choice);
+            theme.Items.Add(item);
+        }
+        // Marks the current choice each time the menu opens.
+        theme.SubmenuOpened += (_, _) =>
+        {
+            var current = _controller.ThemeChoice;
+            var choices = new[] { AppTheme.System, AppTheme.Light, AppTheme.Dark };
+            for (var i = 0; i < choices.Length; i++)
+                ((MenuItem)theme.Items[i]!).IsChecked = choices[i] == current;
+        };
+        return theme;
     }
 
     private static MenuItem Item(string header, Action action)

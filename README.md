@@ -98,6 +98,18 @@ To remove it, run `sudo apt remove hellootp`. Your vault stays in `~/.local/shar
 - **Clipboard:** copied codes are marked as secret, so KDE's clipboard history does not keep them. They clear after 30 seconds.
 - **Clicking the tray icon** opens the panel at the bottom right of the main screen.
 - **Screen capture:** Linux cannot hide windows from screen capture.
+- **Theme:** HelloOtp follows your KDE colour scheme and switches when you change it. To force light or dark, use **Theme** in the icon or tray menu.
+
+### Desktop widget
+
+The package also installs a Plasma widget, **HelloOtp Codes**. Right-click the desktop, choose **Add or Manage Widgets**, and drag it out, or add it to a panel.
+
+- Click **Unlock** and pass the same prompt as the floating icon. Your codes appear in the widget with countdown rings.
+- Click a code to copy it.
+- The codes hide after a minute without use, when you press **Lock**, or when the screen locks.
+- If HelloOtp isn't running, the widget offers to start it.
+
+The widget only displays codes. HelloOtp keeps the vault and answers only Plasma's own shell, so other programs can't ask it for codes this way. If the widget doesn't appear in the list right after installing, run `systemctl --user restart plasma-plasmashell`.
 
 ### Sync with Windows
 

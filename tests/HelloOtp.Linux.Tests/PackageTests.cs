@@ -139,6 +139,23 @@ public sealed class PackageTests : IDisposable
         Assert.Contains("./usr/share/icons/hicolor/scalable/apps/hellootp.svg", names);
         Assert.Contains("./usr/share/polkit-1/actions/io.github.violentlyvia.hellootp.policy", names);
         Assert.Contains("./etc/apparmor.d/hellootp", names);
+        Assert.Contains("./usr/share/plasma/plasmoids/io.github.violentlyvia.hellootp.codes/metadata.json", names);
+        Assert.Contains("./usr/share/plasma/plasmoids/io.github.violentlyvia.hellootp.codes/contents/ui/main.qml", names);
+    }
+
+    [Fact]
+    public void WidgetMatchesTheAppService()
+    {
+        var widget = Path.Combine(PackagingDirectory, "plasmoid");
+        using var metadata = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(widget, "metadata.json")));
+        Assert.Equal("Plasma/Applet", metadata.RootElement.GetProperty("KPackageStructure").GetString());
+        Assert.Equal("io.github.violentlyvia.hellootp.codes", metadata.RootElement.GetProperty("KPlugin").GetProperty("Id").GetString());
+        Assert.EndsWith(metadata.RootElement.GetProperty("KPlugin").GetProperty("Id").GetString()!, DebPackage.WidgetDirectory);
+
+        var main = File.ReadAllText(Path.Combine(widget, "contents", "ui", "main.qml"));
+        Assert.Contains($"\"{WidgetService.BusName}\"", main);
+        Assert.Contains($"\"{WidgetService.ObjectPath}\"", main);
+        Assert.Contains($"\"{WidgetService.Interface}\"", main);
     }
 
     [Fact]
